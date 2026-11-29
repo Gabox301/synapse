@@ -234,7 +234,16 @@ export default createController(routes, {
       if (!user) return Response.json({ error: "UNAUTHENTICATED" }, { status: 401 });
       return Response.json(user);
     },
-    async metrics() {
+    async metrics(context) {
+      // En prod se protege con METRICS_TOKEN (Bearer). Sin el env queda
+      // abierto y el boot avisa (server.ts): úsalo solo en dev/local.
+      const expected = Deno.env.get("METRICS_TOKEN");
+      if (expected) {
+        const got = context.request.headers.get("authorization");
+        if (got !== `Bearer ${expected}`) {
+          return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
+        }
+      }
       return new Response(metrics.render(), {
         headers: { "Content-Type": "text/plain; version=0.0.4" },
       });

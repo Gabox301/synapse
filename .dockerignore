@@ -1,0 +1,23 @@
+# Contexto de build: afuera todo lo que el Dockerfile no necesita.
+node_modules/
+**/node_modules
+**/node_modules/**
+.git/
+.env
+.env.local
+odd/
+.atl/
+.pi/
+design/
+.vscode/
+.idea/
+*.log
+tmp/
+.deno/
+# Bundles: se compilan dentro de la imagen (no van en el contexto).
+editor.bundle.js
+code.bundle.js
+code.bundle.css
+codicon-*.ttf
+npm/
+.npm/

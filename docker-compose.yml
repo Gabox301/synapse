@@ -1,4 +1,18 @@
 services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-44100}:44100"
+    environment:
+      PORT: 44100
+      DATABASE_URL: postgresql://synapse:synapse@postgres:5432/synapse
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:44100}
+      REDIS_URL: ${REDIS_URL:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
   postgres:
     image: postgres:16-alpine
     environment:
