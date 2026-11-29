@@ -6,6 +6,7 @@
 
 # ---------- build: toolchain + deps + bundles ----------
 FROM denoland/deno:2.9.8 AS build
+ENV DENO_DIR=/deno-dir
 RUN apt-get update \
   && apt-get install -y --no-install-recommends nodejs npm \
   && npm install -g pnpm@12.24.0 \
@@ -24,12 +25,13 @@ RUN pnpm --filter @synapse/server run build:editor \
 
 # ---------- runtime: solo lo necesario para servir ----------
 FROM denoland/deno:2.9.8
+ENV DENO_DIR=/deno-dir
 WORKDIR /app
 COPY --from=build /app/deno.json /app/deno.lock /app/package.json ./
 COPY --from=build /app/apps ./apps
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/infrastructure ./infrastructure
-COPY --from=build /root/.cache/deno /root/.cache/deno
+COPY --from=build /deno-dir /deno-dir
 ENV PORT=44100
 EXPOSE 44100
 CMD ["deno", "task", "start"]
