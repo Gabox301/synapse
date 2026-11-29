@@ -14,7 +14,7 @@ import {
   validateSession,
 } from "../../auth/sessions.ts";
 import { issueTicket } from "../../auth/tickets.ts";
-import { createDocument, removeMemberGuarded, resolveRole, setMemberRole } from "../../auth/access.ts";
+import { createDocument, isDocumentDeleted, removeMemberGuarded, renameDocument, resolveRole, setMemberRole, softDeleteDocument } from "../../auth/access.ts";
 import { createShareLink, joinViaLink, listShareLinks, peekShareLink, revokeShareLink } from "../../auth/sharelinks.ts";
 import { assets } from "../assets.ts";
 import { DocumentShell } from "../ui/document.tsx";
@@ -278,6 +278,60 @@ export default createController(routes, {
       if (form) return redirect(`/documents/${id}`);
       return Response.json({ id, title, kind }, { status: 201 });
     },
+    async renameDocument(context) {
+      const token = getSessionToken(context.request);
+      const session = token ? await validateSession(token) : null;
+      if (!session) {
+        if (!wantsJson(context.request)) return redirect("/login");
+        return Response.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+      }
+      const documentId: string = context.params.id;
+      const back = `/documents/${documentId}`;
+      let title = "";
+      try {
+        const ct = context.request.headers.get("content-type") ?? "";
+        if (ct.includes("application/json")) {
+          const body = await context.request.json() as { title?: unknown };
+          if (typeof body.title === "string") title = body.title;
+        } else {
+          const f = await context.request.formData();
+          const t = f.get("title");
+          if (typeof t === "string") title = t;
+        }
+      } catch {
+        if (!wantsJson(context.request)) return redirect(`${back}?error=INVALID_BODY`);
+        return Response.json({ error: "INVALID_BODY" }, { status: 400 });
+      }
+      try {
+        await renameDocument(documentId, title, session.userId);
+      } catch (e) {
+        const code = String((e as Error).message).split(":")[0];
+        const status = code === "FORBIDDEN" ? 403 : 400;
+        if (!wantsJson(context.request)) return redirect(`${back}?error=${code}`);
+        return Response.json({ error: code }, { status });
+      }
+      if (!wantsJson(context.request)) return redirect(back);
+      return Response.json({ ok: true });
+    },
+    async deleteDocument(context) {
+      const token = getSessionToken(context.request);
+      const session = token ? await validateSession(token) : null;
+      if (!session) {
+        if (!wantsJson(context.request)) return redirect("/login");
+        return Response.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+      }
+      const documentId: string = context.params.id;
+      try {
+        await softDeleteDocument(documentId, session.userId);
+      } catch (e) {
+        const code = String((e as Error).message).split(":")[0];
+        const status = code === "FORBIDDEN" ? 403 : 400;
+        if (!wantsJson(context.request)) return redirect(`/documents/${documentId}?error=${code}`);
+        return Response.json({ error: code }, { status });
+      }
+      if (!wantsJson(context.request)) return redirect("/documents");
+      return Response.json({ ok: true });
+    },
     async wsTicket(context) {
       const token = getSessionToken(context.request);
       const session = token ? await validateSession(token) : null;
@@ -526,6 +580,9 @@ export default createController(routes, {
       const documentId: string = context.params.id;
       const authRole = await resolveRole(session.userId, documentId).catch(() => null);
       if (!authRole) return new Response("not found", { status: 404 });
+      if (await isDocumentDeleted(documentId).catch(() => false)) {
+        return new Response("not found", { status: 404 });
+      }
       const issued = await issueTicket(session.userId, documentId);
       const url = new URL(context.request.url);
       const baseUrl = `${url.protocol === "https:" ? "wss" : "ws"}://${url.host}`;
