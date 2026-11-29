@@ -25,7 +25,7 @@ function colorFor(seed: string): string {
 }
 
 const MEMBER_ERRORS: Record<string, string> = {
-  FORBIDDEN: "Solo un owner gestiona miembros.",
+  FORBIDDEN: "No tenés permiso para esa acción.",
   EMAIL_NOT_FOUND: "Ese email no está registrado.",
   LAST_OWNER: "El documento necesita al menos un owner: transferí antes de salir.",
   INVALID_ROLE: "Rol inválido (owner, editor o viewer).",
@@ -78,6 +78,7 @@ export function DocumentShell(
   const mine = docs.filter((d) => d.mine);
   const shared = docs.filter((d) => !d.mine);
   const isOwner = role === "owner";
+  const canEdit = role === "owner" || role === "editor";
   return () => (
     <html lang="es">
       <head>
@@ -125,6 +126,31 @@ export function DocumentShell(
         </header>
         <div class="syn-ide-body">
           <aside class="syn-sidebar">
+            {canEdit ? (
+              <div class="syn-docsec">
+                <div class="syn-sidehead"><span>Documento</span></div>
+                <form method="post" action={`/api/documents/${docId}/rename`} class="syn-docform">
+                  <input
+                    type="text"
+                    name="title"
+                    defaultValue={title}
+                    maxLength={200}
+                    aria-label="Título del documento"
+                  />
+                  <button type="submit">Renombrar</button>
+                </form>
+                {isOwner ? (
+                  <form
+                    method="post"
+                    action={`/api/documents/${docId}/delete`}
+                    class="syn-docform"
+                    data-confirm="Borrar este documento? Va a la papelera."
+                  >
+                    <button type="submit" class="syn-danger">Borrar</button>
+                  </form>
+                ) : null}
+              </div>
+            ) : null}
             <div class="syn-sidehead">
               <span>Documentos</span>
               <a href="/documents" class="syn-mini">＋</a>
@@ -280,6 +306,14 @@ export function DocumentShell(
             seq: <b id="syn-seq">…</b>
           </span>
         </footer>
+        {/* El renderer descarta props on*: la confirmación vive en data-confirm. */}
+        <script type="module">
+          {`for (const form of document.querySelectorAll("form[data-confirm]")) {
+  form.addEventListener("submit", (event) => {
+    if (!confirm(form.getAttribute("data-confirm") || "")) event.preventDefault();
+  });
+}`}
+        </script>
         {isCode ? (
           <script type="module" src="/assets/app/actions/documents/edit/public/code.bundle.js"></script>
         ) : (

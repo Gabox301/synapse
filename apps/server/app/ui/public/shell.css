@@ -248,6 +248,20 @@ button[type="submit"]:focus-visible {
   padding: 2px 10px;
 }
 
+/* Badge de kind en la lista de documentos (código / prosa). */
+.syn-kind {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--syn-ink);
+  background: var(--syn-panel);
+  border: 1px solid var(--syn-line);
+  border-radius: 20px;
+  padding: 2px 10px;
+}
+
 .syn-error {
   margin: 0;
   padding: 12px 14px;
@@ -627,6 +641,32 @@ button[type="submit"]:focus-visible {
   gap: 6px;
   align-items: center;
   margin-top: 8px;
+}
+
+/* Ciclo de vida del documento: renombrar y borrar en la sidebar. */
+.syn-docsec {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--syn-line);
+}
+
+.syn-docform {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.syn-docform input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.syn-docform button[type="submit"] {
+  padding: 7px 12px;
+  font-size: 13px;
 }
 
 .syn-miniform input[type="email"] {

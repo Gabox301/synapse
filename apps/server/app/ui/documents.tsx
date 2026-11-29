@@ -51,6 +51,7 @@ export function DocsShell(
                 {docs.map((d) => (
                   <li key={d.id}>
                     <a href={`/documents/${d.id}`}>{d.title || d.id}</a>
+                    <span class="syn-kind">{d.kind === "code" ? "código" : "prosa"}</span>
                     <span class="syn-role">{d.role}</span>
                   </li>
                 ))}
