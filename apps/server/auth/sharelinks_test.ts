@@ -65,6 +65,16 @@ Deno.test("share links de punta a punta", async (t) => {
     assertEquals(entry?.usedCount, 1);
   });
 
+  await t.step("expiry respeta horas (TTL 1h, no 10x)", async () => {
+    const before = Date.now();
+    const { id } = await createShareLink(docId, owner, { role: "viewer", expiresInHours: 1 });
+    const listed = await listShareLinks(docId, owner);
+    const entry = listed.find((l) => l.id === id);
+    const expiresMs = new Date(entry!.expiresAt).getTime() - before;
+    // 1h = 3_600_000 ms; ventana 50-70 min. Con el bug 3600_1000 daría ~10h y fallaría.
+    assert(expiresMs > 50 * 60_000 && expiresMs < 70 * 60_000, `expiry fuera de ventana 1h: ${expiresMs}ms`);
+  });
+
   await t.step("agotado, vencido o revocado no entran", async () => {
     const one = await createShareLink(docId, owner, { role: "viewer", maxUses: 1 });
     const fresh = await mkUser("sh-new");

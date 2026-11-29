@@ -52,7 +52,7 @@ export async function createShareLink(
   await requireOwner(documentId, actorUserId);
   const token = randomToken();
   const id = randomId("shl");
-  const expiresAt = new Date(Date.now() + (opts.expiresInHours ?? 168) * 3600_1000);
+  const expiresAt = new Date(Date.now() + (opts.expiresInHours ?? 168) * 3_600_000);
   await getPool().query(
     `INSERT INTO share_links (id, document_id, token_hash, role, created_by, expires_at, max_uses)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
