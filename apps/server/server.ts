@@ -37,6 +37,12 @@ const PORT = Number(Deno.env.get("PORT") ?? "44100");
 const ALLOWED_ORIGINS =
   (Deno.env.get("ALLOWED_ORIGINS") ?? "http://localhost:44100").split(",");
 
+if (!Deno.env.get("METRICS_TOKEN")) {
+  console.warn(
+    "[metrics] sin METRICS_TOKEN: /api/metrics queda público (solo dev/local)"
+  );
+}
+
 /**
  * Headers de seguridad para toda respuesta HTTP (no WS: el upgrade lleva
  * sus propios headers). CSP deliberadamente SIN `script-src`: la página
