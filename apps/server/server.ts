@@ -37,6 +37,36 @@ const PORT = Number(Deno.env.get("PORT") ?? "44100");
 const ALLOWED_ORIGINS =
   (Deno.env.get("ALLOWED_ORIGINS") ?? "http://localhost:44100").split(",");
 
+/**
+ * Headers de seguridad para toda respuesta HTTP (no WS: el upgrade lleva
+ * sus propios headers). CSP deliberadamente SIN `script-src`: la página
+ * trae un `<script type="module">` inline (confirm de borrado) y un
+ * `script-src 'self'` lo rompería. Endurecerlo requiere nonce por request
+ * (backlog): `frame-ancestors`, `object-src` y `base-uri` ya cierran
+ * clickjacking y exfiltración por plugins/base.
+ */
+function withSecurityHeaders(res: Response, req: Request): Response {
+  const headers = new Headers(res.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "no-referrer");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set(
+    "Content-Security-Policy",
+    "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+  );
+  if (new URL(req.url).protocol === "https:") {
+    headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
+    );
+  }
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
+
 const MAX_MSG_BYTES = 64 * 1024;
 const rooms = new Map<string, Set<WebSocket>>();
 const sockets = new Set<WebSocket>();
@@ -707,7 +737,10 @@ if (bus.enabled) {
 Deno.serve({ port: PORT }, (req) => {
   try {
     if (new URL(req.url).pathname.startsWith("/ws/")) return handleWS(req);
-    return router.fetch(req);
+    const res = router.fetch(req);
+    return res instanceof Promise
+      ? res.then((r) => withSecurityHeaders(r, req))
+      : withSecurityHeaders(res, req);
   } catch (err) {
     console.error(err);
     return new Response("internal", { status: 500 });
