@@ -741,6 +741,10 @@ button[type="submit"]:focus-visible {
     display: flex;
     gap: 8px;
     overflow-x: auto;
+    /* Contención explícita: sin width el contenido (pills) estira la página. */
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     padding: 8px 12px;
     background: var(--syn-panel);
     border-bottom: 1px solid var(--syn-line);
