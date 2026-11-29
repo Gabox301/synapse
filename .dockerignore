@@ -1,5 +1,7 @@
 # Contexto de build: afuera todo lo que el Dockerfile no necesita.
 node_modules/
+**/node_modules
+**/node_modules/**
 .git/
 .env
 .env.local
