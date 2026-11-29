@@ -13,6 +13,8 @@ export interface MountOptions {
   baseUrl: string;
   /** Nombre visible para cursores remotos. */
   name?: string;
+  /** Rol SSR (owner/editor/viewer). Viewer monta editor no editable. */
+  role?: string;
   onError?: (code: string, message: string) => void;
 }
 
@@ -60,9 +62,18 @@ export function mountEditor(
   container: Element,
   opts: MountOptions,
 ): MountHandle {
+  const showError = (code: string, message: string): void => {
+    const el = document.getElementById("syn-err");
+    if (el) {
+      el.hidden = false;
+      el.textContent = `${code}: ${message}`;
+    }
+  };
   const onError = opts.onError ??
-    ((code: string, message: string) =>
-      console.error(`[synapse] ${code}: ${message}`));
+    ((code: string, message: string) => {
+      console.error(`[synapse] ${code}: ${message}`);
+      showError(code, message);
+    });
   let editor: Editor | null = null;
   let destroyed = false;
 
@@ -95,6 +106,7 @@ export function mountEditor(
     onJoined: (info) => {
       if (destroyed) return;
       if (info.schemaVersion > SUPPORTED_SCHEMA_VERSION) {
+        setConn("err", "versión no soportada");
         onError(
           "SCHEMA_UNSUPPORTED",
           `el documento usa schema v${info.schemaVersion} y esta app soporta v${SUPPORTED_SCHEMA_VERSION}: actualizá la app`,
@@ -117,6 +129,7 @@ export function mountEditor(
     container.replaceChildren();
     editor = new Editor({
       element: container,
+      editable: opts.role !== "viewer",
       extensions: [
         StarterKit.configure({ undoRedo: false }),
         Collaboration.configure({
@@ -141,6 +154,7 @@ export function mountEditor(
   updateOnline();
 
   client.connect().catch((err: unknown) => {
+    setConn("err", "error de conexión");
     onError(
       "CONNECTION_FAILED",
       err instanceof Error ? err.message : String(err),

@@ -6,7 +6,7 @@ import { mountEditor } from "./mount.ts";
 
 const el = document.getElementById("syn-editor");
 if (!el) throw new Error("syn-editor no encontrado");
-const { docId, ticket, baseUrl, name } = el.dataset;
+const { docId, ticket, baseUrl, name, role } = el.dataset;
 if (!docId || !ticket || !baseUrl) throw new Error("faltan datos de sesión del editor");
 
-mountEditor(el, { docId, ticket, baseUrl, name: name || undefined });
+mountEditor(el, { docId, ticket, baseUrl, name: name || undefined, role: role || undefined });

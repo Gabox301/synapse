@@ -13,6 +13,8 @@ export interface CodeMountOptions {
   language: string;
   /** Nombre visible para cursores remotos. */
   name?: string;
+  /** Rol SSR (owner/editor/viewer). Viewer monta Monaco readOnly. */
+  role?: string;
 }
 
 export interface CodeMountHandle {
@@ -27,8 +29,17 @@ const CURSOR_COLORS = [
 ];
 
 export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions): CodeMountHandle {
-  const onError = (code: string, message: string) =>
+  const showError = (code: string, message: string): void => {
+    const el = document.getElementById("syn-err");
+    if (el) {
+      el.hidden = false;
+      el.textContent = `${code}: ${message}`;
+    }
+  };
+  const onError = (code: string, message: string): void => {
     console.error(`[synapse] ${code}: ${message}`);
+    showError(code, message);
+  };
   let editor: monaco.editor.IStandaloneCodeEditor | null = null;
   let binding: MonacoBinding | null = null;
   let destroyed = false;
@@ -71,6 +82,8 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
     container.replaceChildren();
     editor = monaco.editor.create(container, {
       theme: "vs-dark",
+      readOnly: opts.role === "viewer",
+      domReadOnly: opts.role === "viewer",
       language: opts.language || "typescript",
       automaticLayout: true,
       minimap: { enabled: false },
@@ -107,6 +120,7 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
   updateOnline();
 
   client.connect().catch((err: unknown) => {
+    setConn("err", "error de conexión");
     onError(
       "CONNECTION_FAILED",
       err instanceof Error ? err.message : String(err),
