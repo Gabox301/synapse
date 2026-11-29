@@ -272,6 +272,7 @@ export function DocumentShell(
         </div>
         <footer class="syn-status">
           <span id="syn-conn" class="syn-dot" data-state="connecting">conectando…</span>
+          <button id="syn-retry" type="button" class="syn-retry">Reintentar</button>
           <span class="syn-sep">·</span>
           <span>rol: {role}</span>
           <span class="syn-sep">·</span>

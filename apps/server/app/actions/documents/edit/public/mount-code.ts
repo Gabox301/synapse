@@ -20,6 +20,8 @@ export interface CodeMountOptions {
 export interface CodeMountHandle {
   editor: monaco.editor.IStandaloneCodeEditor | null;
   client: SynapseClient;
+  /** Pide un ticket fresco y re-handshakea (resync por state vector). */
+  reconnect: () => Promise<void>;
   destroy: () => void;
 }
 
@@ -44,7 +46,7 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
   let binding: MonacoBinding | null = null;
   let destroyed = false;
 
-  function setConn(state: "on" | "off" | "err", text: string): void {
+  function setConn(state: "on" | "off" | "err" | "connecting", text: string): void {
     for (const id of ["syn-conn", "syn-conn-top"]) {
       const el = document.getElementById(id);
       if (!el) continue;
@@ -74,7 +76,7 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
       if (!destroyed) setSeq(seq);
     },
     onClose() {
-      if (!destroyed) setConn("off", "desconectado");
+      if (!destroyed) setConn("off", "desconectado — Reintentar");
     },
   });
 
@@ -127,11 +129,34 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
     );
   });
 
+  async function reconnectNow(): Promise<void> {
+    if (destroyed) return;
+    setConn("connecting", "reconectando…");
+    try {
+      const res = await fetch(
+        `${opts.baseUrl}/api/documents/${encodeURIComponent(opts.docId)}/ws-ticket`,
+        { method: "POST", credentials: "same-origin" },
+      );
+      if (!res.ok) throw new Error(`ticket ${res.status}`);
+      const body = await res.json() as { ticket?: string };
+      if (!body.ticket) throw new Error("sin ticket");
+      await client.reconnect(body.ticket);
+    } catch (err) {
+      setConn("err", "no se pudo reconectar — Reintentar");
+      onError(
+        "RECONNECT_FAILED",
+        err instanceof Error ? err.message : String(err),
+      );
+      throw err;
+    }
+  }
+
   return {
     get editor() {
       return editor;
     },
     client,
+    reconnect: reconnectNow,
     destroy() {
       if (destroyed) return;
       destroyed = true;

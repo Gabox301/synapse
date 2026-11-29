@@ -10,11 +10,15 @@ if (!el) throw new Error("syn-code-editor no encontrado");
 const { docId, ticket, baseUrl, language, name, role } = (el as HTMLElement).dataset;
 if (!docId || !ticket || !baseUrl) throw new Error("faltan datos de sesión del editor");
 
-mountCodeEditor(el, {
+const handle = mountCodeEditor(el, {
   docId,
   ticket,
   baseUrl,
   language: language || "typescript",
   name: name || undefined,
   role: role || undefined,
+});
+
+document.getElementById("syn-retry")?.addEventListener("click", () => {
+  handle.reconnect().catch(() => {});
 });
