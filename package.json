@@ -1,12 +1,20 @@
 {
   "name": "synapse",
   "private": true,
-  "packageManager": "pnpm@12.23.0",
-  "workspaces": ["apps/*", "packages/*"],
+  "packageManager": "pnpm@12.24.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "pnpm": {
     "supportedArchitectures": {
-      "os": ["win32", "linux"],
-      "cpu": ["x64"]
+      "os": [
+        "win32",
+        "linux"
+      ],
+      "cpu": [
+        "x64"
+      ]
     }
   }
 }
