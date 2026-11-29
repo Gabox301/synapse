@@ -25,7 +25,7 @@ function colorFor(seed: string): string {
 }
 
 const MEMBER_ERRORS: Record<string, string> = {
-  FORBIDDEN: "Solo un owner gestiona miembros.",
+  FORBIDDEN: "No tenés permiso para esa acción.",
   EMAIL_NOT_FOUND: "Ese email no está registrado.",
   LAST_OWNER: "El documento necesita al menos un owner: transferí antes de salir.",
   INVALID_ROLE: "Rol inválido (owner, editor o viewer).",
@@ -78,6 +78,7 @@ export function DocumentShell(
   const mine = docs.filter((d) => d.mine);
   const shared = docs.filter((d) => !d.mine);
   const isOwner = role === "owner";
+  const canEdit = role === "owner" || role === "editor";
   return () => (
     <html lang="es">
       <head>
@@ -124,8 +125,40 @@ export function DocumentShell(
           </div>
         </header>
         <div class="syn-ide-body">
+          {/* Atajos SSR (anclas): en mobile la sidebar y el rail viven más abajo. */}
+          <nav class="syn-jump" aria-label="Ir a una sección">
+            <a href="#syn-editor-pane">Editor</a>
+            <a href="#syn-docs">Documentos</a>
+            <a href="#syn-members">Miembros</a>
+            <a href="#syn-activity">Actividad</a>
+          </nav>
           <aside class="syn-sidebar">
-            <div class="syn-sidehead">
+            {canEdit ? (
+              <div class="syn-docsec">
+                <div class="syn-sidehead"><span>Documento</span></div>
+                <form method="post" action={`/api/documents/${docId}/rename`} class="syn-docform">
+                  <input
+                    type="text"
+                    name="title"
+                    defaultValue={title}
+                    maxLength={200}
+                    aria-label="Título del documento"
+                  />
+                  <button type="submit">Renombrar</button>
+                </form>
+                {isOwner ? (
+                  <form
+                    method="post"
+                    action={`/api/documents/${docId}/delete`}
+                    class="syn-docform"
+                    data-confirm="Borrar este documento? Va a la papelera."
+                  >
+                    <button type="submit" class="syn-danger">Borrar</button>
+                  </form>
+                ) : null}
+              </div>
+            ) : null}
+            <div class="syn-sidehead" id="syn-docs" tabindex={-1}>
               <span>Documentos</span>
               <a href="/documents" class="syn-mini">＋</a>
             </div>
@@ -152,11 +185,8 @@ export function DocumentShell(
                 </ul>
               </div>
             ) : null}
-            <div class="syn-sidesec">
+            <div class="syn-sidesec" id="syn-members" tabindex={-1}>
               <div class="syn-sidehead"><span>Miembros</span></div>
-              {memberError ? (
-                <p class="syn-error" role="alert">{MEMBER_ERRORS[memberError] ?? memberError}</p>
-              ) : null}
               <ul class="syn-members">
                 {members.map((m) => (
                   <li key={m.userId}>
@@ -213,11 +243,16 @@ export function DocumentShell(
             ) : null}
           </aside>
           <div class="syn-main">
+            {/* El error de `?error=` (miembros, links, lenguaje) se muestra acá:
+                arriba de las tabs y visible en cualquier viewport. */}
+            {memberError ? (
+              <p class="syn-error syn-errorbar" role="alert">{MEMBER_ERRORS[memberError] ?? memberError}</p>
+            ) : null}
             <div class="syn-tabs" role="tablist">
               <a href={`/documents/${docId}`} role="tab" aria-selected="true">{title}</a>
               <a href="/documents" role="tab" aria-selected="false" title="Todos">＋</a>
             </div>
-            <main class="syn-editorpane">
+            <main class="syn-editorpane" id="syn-editor-pane" tabindex={-1}>
               {role === "viewer" ? (
                 <p class="syn-note" role="note">Solo lectura — tenés acceso de viewer en este documento.</p>
               ) : null}
@@ -253,7 +288,7 @@ export function DocumentShell(
               <div class="syn-sidehead"><span>En línea — <b id="syn-online">…</b></span></div>
               <p class="syn-note">Los cursores aparecen en el editor con el color de cada miembro.</p>
             </div>
-            <div>
+            <div id="syn-activity" tabindex={-1}>
               <div class="syn-sidehead"><span>Actividad</span></div>
               {activity.length === 0 ? (
                 <p class="syn-empty">Todavía no hay commits en este documento.</p>
@@ -280,6 +315,14 @@ export function DocumentShell(
             seq: <b id="syn-seq">…</b>
           </span>
         </footer>
+        {/* El renderer descarta props on*: la confirmación vive en data-confirm. */}
+        <script type="module">
+          {`for (const form of document.querySelectorAll("form[data-confirm]")) {
+  form.addEventListener("submit", (event) => {
+    if (!confirm(form.getAttribute("data-confirm") || "")) event.preventDefault();
+  });
+}`}
+        </script>
         {isCode ? (
           <script type="module" src="/assets/app/actions/documents/edit/public/code.bundle.js"></script>
         ) : (

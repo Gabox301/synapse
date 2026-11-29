@@ -1,15 +1,18 @@
 // resolveRole: directo, workspace, creador, extraño (Etapa 4 T2).
-import { assertEquals } from "jsr:@std/assert";
+import { assert, assertEquals } from "jsr:@std/assert";
 import {
   addDocumentMember,
   createDocument,
   removeDocumentMember,
   removeMemberGuarded,
+  renameDocument,
   resolveRole,
   setMemberRole,
+  softDeleteDocument,
 } from "./access.ts";
 import { createUser } from "./sessions.ts";
 import { getPool } from "../realtime/persistence.ts";
+import { listDocumentsForUser } from "../realtime/persistence.ts";
 import { hashPassword } from "./password.ts";
 
 async function pgUp(): Promise<boolean> {
@@ -138,6 +141,64 @@ Deno.test("gestión de miembros con resguardos", async (t) => {
 
   await getPool().query("DELETE FROM documents WHERE id = $1", [docId]);
   for (const u of [owner, ed, out]) {
+    await getPool().query("DELETE FROM users WHERE id = $1", [u]);
+  }
+});
+
+Deno.test("ciclo de vida: rename + papelera soft", async (t) => {
+  if (!await pgUp()) {
+    console.log("SKIP: sin postgres");
+    return;
+  }
+  const mkUser = async (tag: string) =>
+    await createUser({ email: `${tag}-${Date.now()}@test.local`, passwordHash: await hashPassword("x".repeat(10)) });
+  const owner = await mkUser("lcown");
+  const ed = await mkUser("lced");
+  const vw = await mkUser("lcvw");
+  const out = await mkUser("lcout");
+  const docId = await createDocument({ title: "lc", createdBy: owner });
+  await addDocumentMember(docId, ed, "editor");
+  await addDocumentMember(docId, vw, "viewer");
+
+  async function codeOf(fn: () => Promise<unknown>): Promise<string> {
+    try {
+      await fn();
+      return "SIN_ERROR";
+    } catch (e) {
+      return String((e as Error).message).split(":")[0];
+    }
+  }
+
+  await t.step("owner y editor renombran, viewer y extraño no", async () => {
+    await renameDocument(docId, "nuevo titulo", owner);
+    await renameDocument(docId, "titulo ed", ed);
+    assertEquals(await codeOf(() => renameDocument(docId, "x", vw)), "FORBIDDEN");
+    assertEquals(await codeOf(() => renameDocument(docId, "x", out)), "FORBIDDEN");
+    const { rows } = await getPool().query<{ title: string }>(
+      "SELECT title FROM documents WHERE id = $1",
+      [docId],
+    );
+    assertEquals(rows[0].title, "titulo ed");
+  });
+
+  await t.step("titulo vacio se rechaza", async () => {
+    assertEquals(await codeOf(() => renameDocument(docId, "   ", owner)), "INVALID_BODY");
+  });
+
+  await t.step("solo owner borra; borrado sale de la lista", async () => {
+    assertEquals(await codeOf(() => softDeleteDocument(docId, ed)), "FORBIDDEN");
+    await softDeleteDocument(docId, owner);
+    const { rows } = await getPool().query<{ deleted_at: Date | null }>(
+      "SELECT deleted_at FROM documents WHERE id = $1",
+      [docId],
+    );
+    assert(rows[0].deleted_at !== null);
+    const listed = await listDocumentsForUser(owner);
+    assert(!listed.some((d) => d.id === docId));
+  });
+
+  await getPool().query("DELETE FROM documents WHERE id = $1", [docId]);
+  for (const u of [owner, ed, vw, out]) {
     await getPool().query("DELETE FROM users WHERE id = $1", [u]);
   }
 });

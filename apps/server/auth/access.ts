@@ -103,6 +103,49 @@ async function requireOwner(documentId: string, actorUserId: string): Promise<vo
 }
 
 /**
+ * Renombra el documento. Owner o editor; rechaza títulos vacíos.
+ * No toca borrados (la lista ya filtra `deleted_at IS NULL`).
+ */
+export async function renameDocument(
+  documentId: string,
+  title: string,
+  actorUserId: string,
+): Promise<void> {
+  const role = await resolveRole(actorUserId, documentId);
+  if (role !== "owner" && role !== "editor") {
+    throw new Error("FORBIDDEN: solo owner o editor renombran");
+  }
+  const clean = title.trim().slice(0, 200);
+  if (!clean) throw new Error("INVALID_BODY: título vacío");
+  await getPool().query(
+    "UPDATE documents SET title = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL",
+    [documentId, clean],
+  );
+}
+
+/** true si el documento está en papelera (o no existe). Para guardas 404. */
+export async function isDocumentDeleted(documentId: string): Promise<boolean> {
+  const { rows } = await getPool().query<{ deleted_at: Date | string | null }>(
+    "SELECT deleted_at FROM documents WHERE id = $1",
+    [documentId],
+  );
+  if (rows.length === 0) return true;
+  return rows[0].deleted_at !== null;
+}
+
+/** Papelera soft: solo owner. La lista y el editor filtran `deleted_at`. */
+export async function softDeleteDocument(
+  documentId: string,
+  actorUserId: string,
+): Promise<void> {
+  await requireOwner(documentId, actorUserId);
+  await getPool().query(
+    "UPDATE documents SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL",
+    [documentId],
+  );
+}
+
+/**
  * Agrega un miembro o le cambia el rol (upsert). Solo owner; rechaza roles
  * inválidos y protege al último owner directo (hay que transferir antes).
  */

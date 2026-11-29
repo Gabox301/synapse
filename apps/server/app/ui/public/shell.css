@@ -67,10 +67,18 @@ body {
   font-size: 16px;
 }
 
+/* Deja que los bloques de la topbar se encojan: emails largos no empujan el layout. */
+.syn-topbar > * {
+  min-width: 0;
+}
+
 .syn-topbar p {
   margin: 0;
   color: var(--syn-muted);
   font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .syn-brandline {
@@ -248,6 +256,20 @@ button[type="submit"]:focus-visible {
   padding: 2px 10px;
 }
 
+/* Badge de kind en la lista de documentos (código / prosa). */
+.syn-kind {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--syn-ink);
+  background: var(--syn-panel);
+  border: 1px solid var(--syn-line);
+  border-radius: 20px;
+  padding: 2px 10px;
+}
+
 .syn-error {
   margin: 0;
   padding: 12px 14px;
@@ -255,6 +277,13 @@ button[type="submit"]:focus-visible {
   color: var(--syn-danger-ink);
   border-radius: 6px;
   font-size: 13px;
+}
+
+/* Error de `?error=` arriba de la columna principal: visible en todo viewport
+   (antes vivía dentro de "Miembros" y desaparecía con la sidebar en mobile). */
+.syn-errorbar {
+  flex-shrink: 0;
+  margin: 10px 12px 0;
 }
 
 .syn-empty {
@@ -265,6 +294,7 @@ button[type="submit"]:focus-visible {
 /* ===== IDE: editor ===== */
 .syn-ide {
   height: 100vh;
+  height: 100dvh; /* fallback vh arriba: la barra del navegador mobile no recorta el shell */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -274,6 +304,11 @@ button[type="submit"]:focus-visible {
   flex: 1;
   display: flex;
   min-height: 0;
+}
+
+/* Atajos de navegación mobile: anclas SSR (sin JS), ocultas en desktop. */
+.syn-jump {
+  display: none;
 }
 
 .syn-sidebar {
@@ -525,7 +560,9 @@ button[type="submit"]:focus-visible {
   flex-shrink: 0;
 }
 
-.syn-members span span {
+/* Emails largos: se recortan y no ensanchan el sidebar (230px desktop, 100% mobile). */
+.syn-members li > span:first-of-type {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -588,19 +625,162 @@ button[type="submit"]:focus-visible {
   font-size: 10px;
 }
 
-@media (max-width: 1100px) {
+/* ===== Mobile (S4/S6): el rail no se oculta, baja al flujo del documento =====
+   <1100px la página scrollea: rail (presencia + actividad) queda debajo del editor. */
+@media (max-width: 1099.98px) {
+  .syn-ide {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .syn-ide-body {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
   .syn-rail {
-    display: none;
+    order: 3;
+    flex: 1 0 100%;
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    overflow: visible;
+    border-left: none;
+    border-top: 1px solid var(--syn-line);
+  }
+
+  .syn-rail > div {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+
+  /* Con la página scrolleando el editor necesita alto propio (Monaco usa automaticLayout). */
+  #syn-code-editor {
+    flex: 1 1 auto;
+    height: 60vh;
+    height: 60dvh;
+    min-height: 320px;
+  }
+
+  .syn-editorpane .tiptap {
+    min-height: 50vh;
+    min-height: 50dvh;
+    overflow-y: visible;
+  }
+
+  /* La página scrollea: el pane toma el alto de su contenido, no del viewport. */
+  .syn-editorpane {
+    flex: 0 0 auto;
+  }
+
+  /* Estado de conexión y reintento siempre a la vista mientras se scrollea. */
+  .syn-status {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
   }
 }
 
 @media (max-width: 760px) {
+  /* La topbar se apila para no desbordar a 360px. */
+  .syn-topbar {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    padding: 6px 12px;
+  }
+
+  .syn-userbox {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  /* Una sola columna: editor, después documentos/miembros y al final el rail. */
+  .syn-ide-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .syn-main {
+    order: 1;
+  }
+
+  /* En columna las proporciones del modo IDE no aplican: alto por contenido. */
+  .syn-main,
+  .syn-sidebar,
+  .syn-rail {
+    flex: 0 0 auto;
+  }
+
   .syn-sidebar {
-    display: none;
+    order: 2;
+    width: 100%;
+    overflow: visible;
+    border-right: none;
+    border-top: 1px solid var(--syn-line);
+  }
+
+  .syn-rail {
+    order: 3;
+    flex-direction: column;
+  }
+
+  /* En columna el flex-basis de 240px sería alto: dejamos que mande el contenido. */
+  .syn-rail > div {
+    flex: 0 0 auto;
+  }
+
+  .syn-jump {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    order: 0;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    /* Contención explícita: sin width el contenido (pills) estira la página. */
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 8px 12px;
+    background: var(--syn-panel);
+    border-bottom: 1px solid var(--syn-line);
+  }
+
+  .syn-jump a {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--syn-line);
+    border-radius: 20px;
+    color: var(--syn-ink);
+    font-size: 13px;
+    text-decoration: none;
+  }
+
+  .syn-jump a:hover,
+  .syn-jump a:focus-visible {
+    color: var(--syn-accent);
+    border-color: var(--syn-accent);
+  }
+
+  /* Los atajos quedan sticky: el destino no tiene que esconderse debajo. */
+  #syn-editor-pane,
+  #syn-docs,
+  #syn-members,
+  #syn-activity {
+    scroll-margin-top: 64px;
   }
 
   .syn-editorpane {
+    flex: 0 0 auto;
     padding: 12px;
+    overflow: visible;
   }
 
   .syn-email {
@@ -622,11 +802,78 @@ button[type="submit"]:focus-visible {
   }
 }
 
+/* ===== Mobile: tarjetas de login y lista sin overflow horizontal (360px) ===== */
+@media (max-width: 480px) {
+  .syn-docs,
+  .syn-auth {
+    padding: 16px 12px 32px;
+  }
+
+  /* Las tarjetas pueden encogerse: nada desborda a 360px. */
+  .syn-docs > *,
+  .syn-auth > * {
+    min-width: 0;
+  }
+
+  .syn-card {
+    padding: 16px;
+  }
+
+  .syn-card input,
+  .syn-card select,
+  .syn-card button {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Cada fila de la lista: título en su línea y badges abajo, sin apretar. */
+  .syn-list li {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .syn-list a {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .syn-kind {
+    margin-left: 0;
+  }
+}
+
 .syn-miniform {
   display: flex;
   gap: 6px;
   align-items: center;
   margin-top: 8px;
+}
+
+/* Ciclo de vida del documento: renombrar y borrar en la sidebar. */
+.syn-docsec {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--syn-line);
+}
+
+.syn-docform {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.syn-docform input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.syn-docform button[type="submit"] {
+  padding: 7px 12px;
+  font-size: 13px;
 }
 
 .syn-miniform input[type="email"] {
@@ -713,4 +960,48 @@ select[name="kind"] {
 select[name="kind"]:focus-visible {
   outline: 2px solid var(--syn-accent);
   outline-offset: 1px;
+}
+
+/* ===== Touch: acciones principales de 44px en el chrome del editor =====
+   Solo punteros gruesos (táctil): el desktop con mouse no cambia. */
+@media (pointer: coarse) {
+  /* 16px evita el zoom automático de iOS al enfocar un campo. */
+  .syn-ide input,
+  .syn-ide select,
+  .syn-auth input,
+  .syn-docs input,
+  .syn-docs select {
+    font-size: 16px;
+  }
+
+  .syn-ide .syn-topbar button,
+  .syn-ide .syn-topbar select,
+  .syn-ide .syn-sidebar button,
+  .syn-ide .syn-sidebar input,
+  .syn-ide .syn-sidebar select,
+  .syn-ide .syn-tabs a,
+  .syn-ide .syn-sidelist a,
+  .syn-ide .syn-mini,
+  .syn-ide .syn-status .syn-retry,
+  .syn-auth button[type="submit"],
+  .syn-docs button[type="submit"] {
+    min-height: 44px;
+  }
+
+  .syn-ide .syn-tabs a {
+    padding-top: 13px;
+    padding-bottom: 13px;
+  }
+
+  .syn-ide .syn-sidelist a {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .syn-ide .syn-status {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    padding: 2px 12px;
+  }
 }

@@ -7,6 +7,8 @@ export const routes = route({
   documentsPage: get("/documents"),
   editDocument: get("/documents/:id"),
   createDocument: post("/api/documents"),
+  renameDocument: post("/api/documents/:id/rename"),
+  deleteDocument: post("/api/documents/:id/delete"),
   wsTicket: post("/api/documents/:id/ws-ticket"),
   membersUpsert: post("/api/documents/:id/members"),
   membersRemove: post("/api/documents/:id/members/remove"),
