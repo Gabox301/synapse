@@ -32,6 +32,8 @@ const CURSOR_COLORS = [
 
 export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions): CodeMountHandle {
   const showError = (code: string, message: string): void => {
+    // READ_ONLY es estado esperado del viewer (ya hay banner dedicado): no mancha la UI.
+    if (code === "READ_ONLY") return;
     const el = document.getElementById("syn-err");
     if (el) {
       el.hidden = false;
@@ -133,8 +135,10 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
     if (destroyed) return;
     setConn("connecting", "reconectando…");
     try {
+      // baseUrl es ws(s):// para el socket; el ticket se pide por HTTP(S).
+      const httpBase = opts.baseUrl.replace(/^ws/, "http");
       const res = await fetch(
-        `${opts.baseUrl}/api/documents/${encodeURIComponent(opts.docId)}/ws-ticket`,
+        `${httpBase}/api/documents/${encodeURIComponent(opts.docId)}/ws-ticket`,
         { method: "POST", credentials: "same-origin" },
       );
       if (!res.ok) throw new Error(`ticket ${res.status}`);
