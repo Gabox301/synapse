@@ -31,6 +31,8 @@ COPY --from=build /app/deno.json /app/deno.lock /app/package.json ./
 COPY --from=build /app/apps ./apps
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/infrastructure ./infrastructure
+# node_modules raíz: completa los symlinks de pnpm en apps/packages.
+COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /deno-dir /deno-dir
 ENV PORT=44100
 EXPOSE 44100
