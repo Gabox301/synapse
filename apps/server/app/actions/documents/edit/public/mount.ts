@@ -13,6 +13,8 @@ export interface MountOptions {
   baseUrl: string;
   /** Nombre visible para cursores remotos. */
   name?: string;
+  /** Rol SSR (owner/editor/viewer). Viewer monta editor no editable. */
+  role?: string;
   onError?: (code: string, message: string) => void;
 }
 
@@ -23,6 +25,8 @@ export interface MountHandle {
    */
   editor: Editor | null;
   client: SynapseClient;
+  /** Pide un ticket fresco y re-handshakea (resync por state vector). */
+  reconnect: () => Promise<void>;
   destroy: () => void;
 }
 
@@ -60,13 +64,24 @@ export function mountEditor(
   container: Element,
   opts: MountOptions,
 ): MountHandle {
+  const showError = (code: string, message: string): void => {
+    // READ_ONLY es estado esperado del viewer (ya hay banner dedicado): no mancha la UI.
+    if (code === "READ_ONLY") return;
+    const el = document.getElementById("syn-err");
+    if (el) {
+      el.hidden = false;
+      el.textContent = `${code}: ${message}`;
+    }
+  };
   const onError = opts.onError ??
-    ((code: string, message: string) =>
-      console.error(`[synapse] ${code}: ${message}`));
+    ((code: string, message: string) => {
+      console.error(`[synapse] ${code}: ${message}`);
+      showError(code, message);
+    });
   let editor: Editor | null = null;
   let destroyed = false;
 
-  function setConn(state: "on" | "off" | "err", text: string): void {
+  function setConn(state: "on" | "off" | "err" | "connecting", text: string): void {
     for (const id of ["syn-conn", "syn-conn-top"]) {
       const el = document.getElementById(id);
       if (!el) continue;
@@ -95,6 +110,7 @@ export function mountEditor(
     onJoined: (info) => {
       if (destroyed) return;
       if (info.schemaVersion > SUPPORTED_SCHEMA_VERSION) {
+        setConn("err", "versión no soportada");
         onError(
           "SCHEMA_UNSUPPORTED",
           `el documento usa schema v${info.schemaVersion} y esta app soporta v${SUPPORTED_SCHEMA_VERSION}: actualizá la app`,
@@ -109,7 +125,7 @@ export function mountEditor(
       if (!destroyed) setSeq(seq);
     },
     onClose: () => {
-      if (!destroyed) setConn("off", "desconectado");
+      if (!destroyed) setConn("off", "desconectado — Reintentar");
     },
   });
 
@@ -117,6 +133,7 @@ export function mountEditor(
     container.replaceChildren();
     editor = new Editor({
       element: container,
+      editable: opts.role !== "viewer",
       extensions: [
         StarterKit.configure({ undoRedo: false }),
         Collaboration.configure({
@@ -141,17 +158,43 @@ export function mountEditor(
   updateOnline();
 
   client.connect().catch((err: unknown) => {
+    setConn("err", "error de conexión");
     onError(
       "CONNECTION_FAILED",
       err instanceof Error ? err.message : String(err),
     );
   });
 
+  async function reconnectNow(): Promise<void> {
+    if (destroyed) return;
+    setConn("connecting", "reconectando…");
+    try {
+      // baseUrl es ws(s):// para el socket; el ticket se pide por HTTP(S).
+      const httpBase = opts.baseUrl.replace(/^ws/, "http");
+      const res = await fetch(
+        `${httpBase}/api/documents/${encodeURIComponent(opts.docId)}/ws-ticket`,
+        { method: "POST", credentials: "same-origin" },
+      );
+      if (!res.ok) throw new Error(`ticket ${res.status}`);
+      const body = await res.json() as { ticket?: string };
+      if (!body.ticket) throw new Error("sin ticket");
+      await client.reconnect(body.ticket);
+    } catch (err) {
+      setConn("err", "no se pudo reconectar — Reintentar");
+      onError(
+        "RECONNECT_FAILED",
+        err instanceof Error ? err.message : String(err),
+      );
+      throw err;
+    }
+  }
+
   return {
     get editor() {
       return editor;
     },
     client,
+    reconnect: reconnectNow,
     destroy() {
       if (destroyed) return;
       destroyed = true;

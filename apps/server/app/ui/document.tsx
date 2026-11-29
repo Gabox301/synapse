@@ -218,6 +218,10 @@ export function DocumentShell(
               <a href="/documents" role="tab" aria-selected="false" title="Todos">＋</a>
             </div>
             <main class="syn-editorpane">
+              {role === "viewer" ? (
+                <p class="syn-note" role="note">Solo lectura — tenés acceso de viewer en este documento.</p>
+              ) : null}
+              <p id="syn-err" class="syn-error" hidden></p>
               {isCode ? (
                 <div
                   id="syn-code-editor"
@@ -225,6 +229,7 @@ export function DocumentShell(
                   data-ticket={ticket}
                   data-base-url={baseUrl}
                   data-language={language}
+                  data-role={role}
                   data-name={email.split("@")[0] || "anon"}
                 >
                   <p>Conectando al documento…</p>
@@ -235,6 +240,7 @@ export function DocumentShell(
                   data-doc-id={docId}
                   data-ticket={ticket}
                   data-base-url={baseUrl}
+                  data-role={role}
                   data-name={email.split("@")[0] || "anon"}
                 >
                   <p>Conectando al documento…</p>
@@ -266,6 +272,7 @@ export function DocumentShell(
         </div>
         <footer class="syn-status">
           <span id="syn-conn" class="syn-dot" data-state="connecting">conectando…</span>
+          <button id="syn-retry" type="button" class="syn-retry">Reintentar</button>
           <span class="syn-sep">·</span>
           <span>rol: {role}</span>
           <span class="syn-sep">·</span>

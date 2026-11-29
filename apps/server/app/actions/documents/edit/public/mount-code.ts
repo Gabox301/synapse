@@ -13,11 +13,15 @@ export interface CodeMountOptions {
   language: string;
   /** Nombre visible para cursores remotos. */
   name?: string;
+  /** Rol SSR (owner/editor/viewer). Viewer monta Monaco readOnly. */
+  role?: string;
 }
 
 export interface CodeMountHandle {
   editor: monaco.editor.IStandaloneCodeEditor | null;
   client: SynapseClient;
+  /** Pide un ticket fresco y re-handshakea (resync por state vector). */
+  reconnect: () => Promise<void>;
   destroy: () => void;
 }
 
@@ -27,13 +31,24 @@ const CURSOR_COLORS = [
 ];
 
 export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions): CodeMountHandle {
-  const onError = (code: string, message: string) =>
+  const showError = (code: string, message: string): void => {
+    // READ_ONLY es estado esperado del viewer (ya hay banner dedicado): no mancha la UI.
+    if (code === "READ_ONLY") return;
+    const el = document.getElementById("syn-err");
+    if (el) {
+      el.hidden = false;
+      el.textContent = `${code}: ${message}`;
+    }
+  };
+  const onError = (code: string, message: string): void => {
     console.error(`[synapse] ${code}: ${message}`);
+    showError(code, message);
+  };
   let editor: monaco.editor.IStandaloneCodeEditor | null = null;
   let binding: MonacoBinding | null = null;
   let destroyed = false;
 
-  function setConn(state: "on" | "off" | "err", text: string): void {
+  function setConn(state: "on" | "off" | "err" | "connecting", text: string): void {
     for (const id of ["syn-conn", "syn-conn-top"]) {
       const el = document.getElementById(id);
       if (!el) continue;
@@ -63,7 +78,7 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
       if (!destroyed) setSeq(seq);
     },
     onClose() {
-      if (!destroyed) setConn("off", "desconectado");
+      if (!destroyed) setConn("off", "desconectado — Reintentar");
     },
   });
 
@@ -71,6 +86,8 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
     container.replaceChildren();
     editor = monaco.editor.create(container, {
       theme: "vs-dark",
+      readOnly: opts.role === "viewer",
+      domReadOnly: opts.role === "viewer",
       language: opts.language || "typescript",
       automaticLayout: true,
       minimap: { enabled: false },
@@ -107,17 +124,43 @@ export function mountCodeEditor(container: HTMLElement, opts: CodeMountOptions):
   updateOnline();
 
   client.connect().catch((err: unknown) => {
+    setConn("err", "error de conexión");
     onError(
       "CONNECTION_FAILED",
       err instanceof Error ? err.message : String(err),
     );
   });
 
+  async function reconnectNow(): Promise<void> {
+    if (destroyed) return;
+    setConn("connecting", "reconectando…");
+    try {
+      // baseUrl es ws(s):// para el socket; el ticket se pide por HTTP(S).
+      const httpBase = opts.baseUrl.replace(/^ws/, "http");
+      const res = await fetch(
+        `${httpBase}/api/documents/${encodeURIComponent(opts.docId)}/ws-ticket`,
+        { method: "POST", credentials: "same-origin" },
+      );
+      if (!res.ok) throw new Error(`ticket ${res.status}`);
+      const body = await res.json() as { ticket?: string };
+      if (!body.ticket) throw new Error("sin ticket");
+      await client.reconnect(body.ticket);
+    } catch (err) {
+      setConn("err", "no se pudo reconectar — Reintentar");
+      onError(
+        "RECONNECT_FAILED",
+        err instanceof Error ? err.message : String(err),
+      );
+      throw err;
+    }
+  }
+
   return {
     get editor() {
       return editor;
     },
     client,
+    reconnect: reconnectNow,
     destroy() {
       if (destroyed) return;
       destroyed = true;
