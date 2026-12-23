@@ -5,11 +5,11 @@
 # comando dentro de un contenedor efímero con DATABASE_URL apuntando a PG).
 
 # ---------- build: toolchain + deps + bundles ----------
-FROM denoland/deno:2.9.8 AS build
+FROM denoland/deno:2.9.10 AS build
 ENV DENO_DIR=/deno-dir
 RUN apt-get update \
   && apt-get install -y --no-install-recommends nodejs npm \
-  && npm install -g pnpm@12.24.0 \
+  && npm install -g pnpm@12.30.1 \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -24,7 +24,7 @@ RUN pnpm --filter @synapse/server run build:editor \
   && deno cache apps/server/server.ts
 
 # ---------- runtime: solo lo necesario para servir ----------
-FROM denoland/deno:2.9.8
+FROM denoland/deno:2.9.10
 ENV DENO_DIR=/deno-dir
 WORKDIR /app
 COPY --from=build /app/deno.json /app/deno.lock /app/package.json ./

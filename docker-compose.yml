@@ -14,7 +14,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: synapse
       POSTGRES_USER: synapse
