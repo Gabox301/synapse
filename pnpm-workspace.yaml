@@ -1,5 +1,11 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+supportedArchitectures:
+  os:
+    - win32
+    - linux
+  cpu:
+    - x64
 allowBuilds:
   esbuild: false
