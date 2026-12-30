@@ -65,6 +65,9 @@ Baseline al 2026-12-30: 0 secretos, 0 misconfigs de imagen, 0 CRITICAL. La base
 `denoland/deno:2.9.10` (debian 13.8) reporta ~230 CVEs de paquetes del sistema
 (perl, tar, util-linux...) **sin versión corregida** publicada; son de la imagen
 base, no del runtime de la app. `esbuild` 0.27.7 (LOW, dev server en Windows)
-entra por `remix` y queda en producción; no aplica en Linux. Para matar esa
-deuda de base: evaluar `denoland/deno:alpine`.
+entra por `remix` y queda en producción; no aplica en Linux. Deuda de base
+asumida (2026-12-30): `alpine` no es viable (musl: el binding nativo de
+`oxc-parser` no carga) y `distroless` sí arranca pero exige `--allow-sys`
+(42 CVEs de libc/libstdc++/libssl, igual sin fix). Se mantiene
+`denoland/deno:2.9.10`.
 
