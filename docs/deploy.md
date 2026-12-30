@@ -36,6 +36,38 @@ con Postgres corriendo y `DATABASE_URL` apuntando ahí.
   (confirm de borrado) que `script-src 'self'` rompería. Endurecerlo pide
   nonce por request (backlog).
 - Tickets WS de un solo uso con TTL 60s; roles revalidados por mensaje.
+- Contenedor no-root: la imagen corre con el usuario `deno` (uid 1993) y trae
+  `HEALTHCHECK` contra `/api/health` (`deno eval`; la base no trae curl/wget).
+- Runtime sin devDependencies: el build hace `pnpm install --frozen-lockfile --prod`
+  después de bundlear.
+- `dompurify` pineado a 3.5.0 por `overrides` en `pnpm-workspace.yaml`
+  (transitiva de `monaco-editor`; CVE-2026-144292 HIGH y CVE-2026-140391 MEDIUM).
 - Queda abierto (no bloquea publicar, sí antes de usuarios sensibles):
   CSP con nonce, `X-Forwarded-For` solo tras proxy confiable, rate-limit
   de auth, reset de contraseña, restaurar papelera, landing en `/`.
+
+## Escaneo de seguridad (Trivy)
+
+```bash
+docker build -t synapse:verify .
+
+# CVEs + secretos + misconfigs de la imagen
+MSYS_NO_PATHCONV=1 docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  aquasec/trivy image --scanners vuln,secret,misconfig synapse:verify
+
+# misconfigs del Dockerfile (trivy config toma UN target por corrida y no
+# escanea docker-compose.yml)
+docker run --rm -v "$PWD:/scan:ro" aquasec/trivy config /scan/Dockerfile
+```
+
+Baseline al 2026-12-30: 0 secretos, 0 misconfigs de imagen, 0 CRITICAL. La base
+`denoland/deno:2.9.10` (debian 13.8) reporta ~230 CVEs de paquetes del sistema
+(perl, tar, util-linux...) **sin versión corregida** publicada; son de la imagen
+base, no del runtime de la app. `esbuild` 0.27.7 (LOW, dev server en Windows)
+entra por `remix` y queda en producción; no aplica en Linux. Deuda de base
+asumida (2026-12-30): `alpine` no es viable (musl: el binding nativo de
+`oxc-parser` no carga) y `distroless` sí arranca pero exige `--allow-sys`
+(42 CVEs de libc/libstdc++/libssl, igual sin fix). Se mantiene
+`denoland/deno:2.9.10`.
+
