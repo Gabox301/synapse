@@ -21,7 +21,9 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @synapse/server run build:editor \
   && pnpm --filter @synapse/server run build:code \
-  && deno cache apps/server/server.ts
+  && deno cache apps/server/server.ts \
+  && rm -rf node_modules apps/server/node_modules packages/sdk/node_modules packages/protocol/node_modules \
+  && pnpm install --frozen-lockfile --prod
 
 # ---------- runtime: solo lo necesario para servir ----------
 FROM denoland/deno:2.9.10
@@ -36,4 +38,12 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /deno-dir /deno-dir
 ENV PORT=44100
 EXPOSE 44100
+# No-root: la imagen base trae el usuario `deno` (uid 1993) y /deno-dir ya es
+# suyo; /app queda root-owned y solo-lectura.
+RUN mkdir -p /home/deno && chown deno:deno /home/deno
+USER deno
+# La imagen base no trae curl ni wget: el healthcheck usa `deno eval` (corre
+# con permisos completos por defecto, no toca el allow-list del server).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["deno", "eval", "const r = await fetch('http://127.0.0.1:' + (Deno.env.get('PORT') ?? '44100') + '/api/health'); Deno.exit(r.ok ? 0 : 1)"]
 CMD ["deno", "task", "start"]
